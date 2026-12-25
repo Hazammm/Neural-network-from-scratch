@@ -169,8 +169,10 @@ async function start() {
 
   run.step();
   let view = snapshot();
+  buildLayers(view.gradients);
   draw(view);
-  await new Promise(requestAnimationFrame);
+  // Let the first backward pass finish crossing the screen before training on.
+  await Promise.allSettled($("#layers").getAnimations({ subtree: true }).map((a) => a.finished));
   // Browsers limit how often the address may change, so skip runs already dragged past.
   if (isCurrent() && touched) {
     history.replaceState(null, "", `#${Object.values(settings).join("-")}`);
@@ -187,6 +189,7 @@ async function start() {
 
 function draw(view) {
   drawBelief(view);
+  drawSignal(view);
   if (!touched) return;
   document.body.classList.toggle("broken", !["Training", "It works"].includes(view.title));
   if ($("#detail").textContent !== view.detail) $("#detail").textContent = view.detail;
@@ -218,10 +221,65 @@ function drawDots() {
   });
 }
 
+function buildLayers(gradients) {
+  const layers = $("#layers");
+  const width = gradients[0].length;
+  const last = gradients.length - 1;
+  layers.replaceChildren();
+
+  const neurons = add(layers, "div", { class: "neurons", "aria-hidden": true });
+  const box = `0 0 ${gradients.length} ${width}`;
+  const mesh = add(neurons, "svg", { viewBox: box, preserveAspectRatio: "none" });
+  const height = (i, layer) => ((i + 0.5) * width) / layer.length;
+  let lines = "";
+  for (let l = 0; l < last; l++) {
+    gradients[l].forEach((_, i) =>
+      gradients[l + 1].forEach((_, j) => {
+        lines += `M${l + 0.5} ${height(i, gradients[l])}L${l + 1.5} ${height(j, gradients[l + 1])}`;
+      }),
+    );
+  }
+  add(mesh, "path", { d: lines });
+  gradients.forEach((layer, l) => {
+    const column = add(neurons, "div", { class: "layer", style: `--from-output: ${last - l}` });
+    layer.forEach(() => add(column, "i"));
+  });
+
+  const table = add(layers, "table");
+  const addRow = (name, fill) => {
+    const row = add(table, "tr");
+    add(row, "th", { scope: "row" }, name);
+    gradients.forEach((layer, l) => fill(add(row, "td"), layer, l));
+  };
+  addRow("Layer", (cell, _, l) => (cell.textContent = l === last ? "out" : l + 1));
+  addRow("Step 1", writePower);
+  addRow("Now", (cell) => cell.classList.add("now"));
+}
+
+function writePower(cell, layer) {
+  const size = Math.hypot(...layer) / Math.sqrt(layer.length);
+  cell.textContent = size ? "10" : "0";
+  if (size) add(cell, "sup", {}, Math.round(Math.log10(size)));
+}
+
+function drawSignal({ gradients, stuck }) {
+  const columns = document.querySelectorAll(".layer");
+  const cells = document.querySelectorAll("#layers .now");
+  gradients.forEach((layer, l) => {
+    writePower(cells[l], layer);
+    layer.forEach((gradient, i) => {
+      const neuron = columns[l].children[i];
+      neuron.style.backgroundColor = shade((Math.log10(gradient) + 8) / 6); // 10^-8 to 10^-2
+      neuron.classList.toggle("stuck", Boolean(stuck[l]?.[i]));
+    });
+  });
+}
+
 // ---------------------------------------------------------------- start
 
 buildControls();
 drawSettings();
+buildLayers([...Array(settings.depth).fill(Array(results.width).fill(0)), [0]]);
 onhashchange = () => change(settingsFromLink());
 
 try {
