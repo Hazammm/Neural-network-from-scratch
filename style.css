@@ -1,0 +1,554 @@
+/* A warning sign: black on road-sign yellow. Inside the panels, bright means signal and
+   dark means none, so a healthy network looks like holes cut through to the page. */
+:root {
+  --sign: #ffcd00;
+  --ink: #15140f;
+  --chalk: #f7f3e3;
+  --chalk-soft: #aaa48c;
+  --outline: #6b6654;
+  --hairline: #35332a;
+  --thumb: 1.25rem;
+
+  font: 1.0625rem/1.5 "Overpass Variable", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--sign);
+  color-scheme: only light;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  max-width: 84rem;
+  margin-inline: auto;
+  padding: 0 clamp(1rem, 3vw, 2.5rem) 3rem;
+}
+
+/* Hazard tape slides in while the network is broken. */
+body::before {
+  content: "";
+  position: fixed;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 0.75rem;
+  background: repeating-linear-gradient(-45deg, var(--ink) 0 1rem, var(--sign) 1rem 2rem);
+  transform: translateY(-110%); /* a little extra, or a hairline shows at some zooms */
+}
+body.broken::before {
+  transform: none;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+.panel :focus-visible {
+  outline-color: #fff;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding-block: 1.75rem 1.25rem;
+  font-weight: 700;
+}
+h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.25rem;
+}
+
+.panel {
+  min-width: 0;
+  padding: 1.25rem;
+  border-radius: 0.75rem;
+  background: var(--ink);
+  color: var(--chalk-soft);
+  font-size: 0.9375rem;
+  color-scheme: dark;
+}
+.panel h2 {
+  color: var(--chalk);
+  font-size: 1.0625rem;
+}
+figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0 1rem;
+}
+
+/* ---------- the live run */
+
+.lab {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 21rem;
+  gap: 1rem;
+}
+.verdict {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding-right: 1.5rem;
+}
+#title {
+  font-size: clamp(2.5rem, 5.4vw, 4.75rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+#detail {
+  max-width: 60ch;
+  margin-top: 1rem;
+  font-size: 1.1875rem;
+}
+#breaks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+#breaks p {
+  width: 100%;
+}
+#breaks-label {
+  font-weight: 700;
+}
+button {
+  min-height: 2.75rem;
+  padding: 0.25rem 1rem;
+  border: 2px solid var(--ink);
+  border-radius: 0.5rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+button:hover,
+button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--sign);
+}
+#fix {
+  border-color: transparent;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.25em;
+}
+
+.square {
+  position: relative;
+  aspect-ratio: 1;
+  margin-top: 0.75rem;
+}
+.square > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#loading {
+  display: grid;
+  place-content: center;
+  text-align: center;
+}
+circle {
+  stroke-width: 0.014;
+}
+.yes {
+  fill: var(--sign);
+  stroke: var(--ink);
+}
+.no {
+  fill: var(--ink);
+  stroke: var(--sign);
+}
+
+.key i {
+  display: inline-block;
+  width: 5rem;
+  height: 0.625rem;
+  margin-inline: 0.25rem;
+  border-radius: 0.375rem;
+  background: linear-gradient(to right, #2b2921, var(--sign));
+}
+#signal p {
+  max-width: 76ch;
+  margin-top: 0.25rem;
+}
+
+/* Neurons, one column per layer, above a table with matching columns */
+#layers {
+  --label: 5rem;
+  margin-top: 1rem;
+  overflow-x: auto;
+}
+#layers > * {
+  min-width: 17.5rem;
+}
+.neurons {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  height: 13.5rem;
+  padding-left: var(--label);
+}
+.neurons svg {
+  position: absolute;
+  left: var(--label);
+  width: calc(100% - var(--label));
+  height: 100%;
+}
+.neurons path {
+  stroke: var(--hairline);
+  vector-effect: non-scaling-stroke;
+}
+.layer {
+  position: relative;
+  display: grid;
+  grid-auto-rows: 1fr;
+  place-items: center;
+}
+.layer i {
+  width: min(60%, 1.25rem);
+  aspect-ratio: 1;
+  border: 1.5px solid var(--outline);
+  border-radius: 50%;
+  background-color: var(--ink);
+}
+.stuck {
+  --cross: transparent 43%, var(--chalk) 43% 57%, transparent 57%;
+  background-image:
+    linear-gradient(45deg, var(--cross)), linear-gradient(-45deg, var(--cross));
+}
+/* Every run opens with its first backward pass, crossing from the output to layer 1. */
+@media (prefers-reduced-motion: no-preference) {
+  body::before {
+    transition: transform 0.25s ease-out;
+  }
+  .layer {
+    animation: arrive 0.25s calc(var(--from-output) * 90ms) backwards;
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0.2;
+    }
+  }
+}
+table {
+  width: 100%;
+  margin-top: 0.5rem;
+  border-spacing: 0;
+  table-layout: fixed;
+  text-align: center;
+}
+body:has(#loading) table {
+  visibility: hidden;
+}
+th,
+td {
+  padding: 0.0625rem 0;
+  font-weight: 400;
+}
+td {
+  color: var(--chalk);
+  white-space: nowrap;
+}
+th {
+  width: var(--label);
+  text-align: left;
+}
+sup {
+  font-size: 0.75em;
+  line-height: 0;
+}
+
+#loss svg {
+  display: block;
+  width: 100%;
+  margin-top: 0.75rem;
+  overflow: visible;
+}
+#loss text {
+  fill: var(--chalk-soft);
+  font-size: 12.5px;
+}
+#loss path {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+#loss .grid {
+  stroke: var(--hairline);
+  stroke-width: 1;
+}
+#loss .guess {
+  stroke: var(--chalk-soft);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+#loss .healthy {
+  stroke: var(--outline);
+}
+#loss .now {
+  stroke: var(--sign);
+}
+
+/* ---------- the map */
+
+.survival,
+.maths {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 1.5rem 3.5rem;
+  align-items: start;
+  margin-top: 6rem;
+}
+.survival > div > h2,
+.maths > div > h2 {
+  font-size: clamp(1.875rem, 3.6vw, 3rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.survival > div > p,
+.maths > div > p {
+  max-width: 56ch;
+  margin-top: 1rem;
+}
+
+fieldset {
+  min-width: 0;
+  margin-top: 1.5rem;
+  padding: 0;
+  border: 0;
+}
+legend {
+  padding: 0;
+  font-weight: 700;
+}
+#networks {
+  display: grid;
+  grid-template-columns: 4rem repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  align-items: center;
+  max-width: 26rem;
+  margin-top: 0.75rem;
+}
+#networks > span:nth-child(-n + 4) {
+  text-align: center;
+}
+#networks label {
+  position: relative;
+  padding: 0.5rem 0.5rem 0.25rem;
+  border-radius: 0.5rem;
+  background: var(--ink);
+  color: var(--chalk);
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+#networks label:has(:checked) {
+  background: #fff;
+  color: var(--ink);
+  outline: 3px solid var(--ink);
+}
+#networks label:has(:focus-visible) {
+  outline-offset: 3px;
+  outline: 3px solid var(--ink);
+}
+#networks input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+#networks canvas {
+  display: block;
+  width: 100%;
+  image-rendering: pixelated;
+}
+
+/* The two sliders are the axes of the map. */
+#readout {
+  min-height: 3em;
+  color: var(--chalk);
+}
+#map {
+  display: grid;
+  grid-template-columns: 2.75rem 1.75rem minmax(0, 1fr);
+  margin-top: 0.75rem;
+}
+#map > :not(.up, :first-child) {
+  grid-column: 3;
+}
+#map > :first-child {
+  grid-column: 1 / -1;
+  margin-bottom: 0.5rem;
+}
+#map > :last-child {
+  text-align: right;
+}
+.cells {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--rates), 1fr);
+  gap: 2px;
+  aspect-ratio: 1.6;
+  cursor: crosshair;
+}
+.cells i {
+  border-radius: 2px;
+}
+.cells img {
+  position: absolute;
+  left: calc((var(--rate) + 0.5) / var(--rates) * 100%);
+  bottom: calc((var(--scale) + 0.5) / var(--scales) * 100%);
+  width: 1.25rem;
+  transform: translate(-50%, 50%);
+  border-radius: 50%;
+  outline: 2px solid #fff;
+}
+.axis,
+.ticks {
+  position: relative;
+  height: 1.75rem;
+}
+.axis.up,
+.ticks.up {
+  height: auto;
+}
+.ticks span {
+  position: absolute;
+  left: calc((var(--at) + 0.5) / var(--rates) * 100%);
+  transform: translateX(-50%);
+}
+.ticks.up span {
+  left: auto;
+  right: 0.25rem;
+  bottom: calc((var(--at) + 0.5) / var(--scales) * 100%);
+  transform: translateY(50%);
+}
+/* Inset the track by half a cell, so each stop of the thumb lines up with its cell. */
+.axis input {
+  --inset: calc((100% / var(--rates) - var(--thumb)) / 2);
+  position: absolute;
+  left: var(--inset);
+  width: calc(100% - 2 * var(--inset));
+  height: 100%;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+}
+.axis.up input {
+  --inset: calc((100% / var(--scales) - var(--thumb)) / 2);
+  left: 0;
+  top: var(--inset);
+  width: 100%;
+  height: calc(100% - 2 * var(--inset));
+  writing-mode: vertical-lr;
+  direction: rtl;
+}
+/* Drawn with borders because high contrast mode removes backgrounds. */
+.axis input::-webkit-slider-runnable-track {
+  block-size: 2px;
+  border-block-start: 2px solid var(--outline);
+}
+.axis input::-moz-range-track {
+  block-size: 0;
+  border-block-start: 2px solid var(--outline);
+}
+.axis input::-webkit-slider-thumb {
+  appearance: none;
+  inline-size: var(--thumb);
+  block-size: var(--thumb);
+  margin-block-start: calc(-1px - var(--thumb) / 2);
+  border: calc(var(--thumb) / 2) solid #fff;
+  border-radius: 50%;
+  background: #fff;
+}
+.axis input::-moz-range-thumb {
+  box-sizing: border-box;
+  inline-size: var(--thumb);
+  block-size: var(--thumb);
+  border: calc(var(--thumb) / 2) solid #fff;
+  border-radius: 50%;
+  background: #fff;
+}
+
+/* Here colour carries the meaning, so high contrast mode must not repaint it. */
+.cells i,
+.layer i,
+.key i,
+button[aria-pressed="true"] {
+  forced-color-adjust: none;
+}
+
+/* ---------- the maths */
+
+.maths pre {
+  overflow-x: auto;
+  color: var(--chalk);
+  font: 0.9375rem/1.6 ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+footer {
+  margin-top: 6rem;
+  font-weight: 700;
+}
+
+@media (max-width: 60rem) {
+  .lab {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: dense;
+  }
+  .verdict,
+  #signal {
+    grid-column: 1 / -1;
+  }
+  .survival,
+  .maths {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .verdict {
+    padding-right: 0;
+  }
+  .survival,
+  .maths {
+    margin-top: 4rem;
+  }
+  #layers {
+    --label: 3.25rem;
+    font-size: 0.8125rem;
+  }
+  .cells {
+    aspect-ratio: 1.15;
+  }
+}
+
+@media (max-width: 36rem) {
+  .lab {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #map {
+    grid-template-columns: 2.25rem 1.5rem minmax(0, 1fr);
+    font-size: 0.8125rem;
+  }
+  .cells {
+    aspect-ratio: 1;
+  }
+}
