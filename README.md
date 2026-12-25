@@ -2,6 +2,8 @@
 
 A neural network written from scratch in NumPy, training live in your browser. Change one setting and it stops learning. The page shows which layer lost the signal, and why.
 
+![The network learns two spirals. Sigmoid neurons make its gradient vanish, huge starting weights make it explode, and the fix brings it back.](images/demo.gif)
+
 ## Five ways to break it
 
 Left alone, eight layers of eight ReLU neurons learn to tell two spirals apart in 1,000 steps. They get 99.5% right on points they have never seen. Each button changes one setting:
