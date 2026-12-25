@@ -33,6 +33,41 @@ Each network was trained with 224 mixes of learning rate and starting weights, f
 - **Deeper networks need smaller steps.** The highest learning rate that works for ReLU falls from 2 to 1 to 0.05.
 - **Sigmoid never works with the textbook starting weights.** Its slope is at most 1/4, so the weights have to make up for it: at least ×1.5 with two layers, and ×3 with four.
 
+## How it works
+
+- [`network.py`](network.py) is the whole network: forward pass, backpropagation and gradient descent, using only NumPy.
+- [`lab.py`](lab.py) runs one training session and names what went wrong from its gradients.
+- [`experiments.py`](experiments.py) trains every mix on the map and saves [`results.json`](results.json).
+- [`app.js`](app.js) only draws and handles the controls. The page runs the same `network.py` through [Pyodide](https://pyodide.org), which is Python compiled for the browser.
+
+Backpropagation is one loop. It hands the error back a layer at a time, and this line does it:
+
+```python
+delta = delta @ self.W[layer].T * self.slope(self.a[layer])
+```
+
+Each layer multiplies the error by its weights and by the slope of its neurons. Eight small numbers multiplied together vanish, and eight big ones explode.
+
+## How it was checked
+
+- **Against the definition of a gradient.** The tests nudge every weight, measure how far the loss moves, and compare that with backpropagation.
+- **Against PyTorch.** From the same starting weights, the loss agrees to 12 decimal places at every one of 100 training steps, for all three kinds of neuron.
+- **Against a simple baseline.** With no hidden layers the network can only draw a straight line, and it gets 73%. So 75% on this data is not learning the spirals.
+- **Against itself.** The tests retrain the page's six examples and compare them with the saved map. They also open the page in a real browser and check that every button gives the same verdict as the Python code.
+
+## What did not work
+
+- **The first "healthy" example.** At a learning rate of 0.1 it failed from 3 of 10 random starts. At 0.05 it works from all 10.
+- **Two random starts per mix.** That made several mixes look reliable for eight sigmoid layers. With five starts, none of them were.
+- **Obvious advice.** An early version suggested more steps for slow runs and smaller weights for jammed neurons. Checked against every mix, extra steps clearly helped fewer than half of the slow runs, and smaller weights almost never helped the jammed ones. Both are gone.
+- **Drawing every answer as it came.** At high learning rates the picture flashed up to 30 times a second, which can trigger seizures. It now fades between answers.
+
+## Limits
+
+- This is a toy problem: 200 points, eight neurons per layer, 1,000 steps and plain gradient descent. Adam, normalisation and skip connections exist to widen the safe zone, and none of them are here.
+- The percentages depend on the ranges tried: learning rates from 0.001 to 100, and starting weights from ×0 to ×10.
+- The verdicts are rules of thumb. When two things are wrong at once, the page names one of them.
+
 ## Run it
 
 The page has to come from a web server, because browsers will not load modules straight from disk.
