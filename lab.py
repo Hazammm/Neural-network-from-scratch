@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from network import Network, loss
+from network import Network, loss, sigmoid
 
 WIDTH = 8  # neurons in each hidden layer
 STEPS = 1000  # length of a run
@@ -60,6 +60,11 @@ def spirals(n: int, seed: int) -> tuple[np.ndarray, np.ndarray]:
 
 X, Y = spirals(200, seed=1)
 X_UNSEEN, Y_UNSEEN = spirals(200, seed=2)
+
+# The square the page draws, row by row from the top left.
+EDGE, PIXELS = 1.2, 40
+ticks = np.linspace(-EDGE, EDGE, PIXELS)
+PICTURE = np.stack(np.meshgrid(ticks, -ticks), axis=-1).reshape(-1, 2)
 
 
 def typical(values: np.ndarray, axis: int | None = None) -> np.ndarray:
@@ -140,3 +145,16 @@ class Run:
             steps=STEPS,
             width=WIDTH,
         )
+
+    def snapshot(self) -> dict:
+        """Everything the page draws."""
+        return {
+            "step": len(self.losses),
+            "losses": np.array(self.losses),
+            "gradients": self.gradients(),
+            "stuck": [layer.tolist() for layer in self.stuck()],
+            "belief": sigmoid(self.net.forward(PICTURE))[:, 0],
+            "accuracy": self.accuracy(),
+            "title": self.verdict(),
+            "detail": self.explain(),
+        }

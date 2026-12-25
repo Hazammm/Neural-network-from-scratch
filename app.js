@@ -1,9 +1,12 @@
-// Drawing and controls only. The network is network.py.
+// Drawing and controls only. The network is network.py, run in the browser by Pyodide.
+const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
+const STEPS_PER_FRAME = 5; // slow enough to watch: a run takes about four seconds
 const NAMES = { relu: "ReLU", tanh: "tanh", sigmoid: "sigmoid" };
 const DARK = [43, 41, 33];
 const BRIGHT = [255, 205, 0];
 
 const $ = (selector) => document.querySelector(selector);
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const clamp = (value) => Math.min(1, Math.max(0, value)) || 0;
 const percent = (share) => `${+(share * 100).toFixed(1)}%`;
 const shade = (share) => `rgb(${DARK.map((dark, i) => dark + (BRIGHT[i] - dark) * clamp(share))})`;
@@ -21,14 +24,32 @@ function add(parent, tag, attributes = {}, text = "") {
 }
 
 const results = await (await fetch("results.json")).json();
-const { rates, scales, healthy, breaks } = results;
-let settings = healthy;
+const { steps, rates, scales, healthy, breaks } = results;
+let settings = { ...healthy, ...settingsFromLink() };
+let touched = location.hash !== ""; // the opening headline stays until something is changed
+let outcome = "";
+let lab; // lab.py, once Python has loaded
+let current; // the run on screen
 
 // ---------------------------------------------------------------- settings
 
+// A link such as #sigmoid-8-0.05-1 holds the neurons, layers, learning rate and weights.
+function settingsFromLink() {
+  const [activation, ...numbers] = location.hash.slice(1).split("-");
+  const [depth, learning_rate, weight_scale] = numbers.map(Number);
+  const known =
+    results.accuracy[activation]?.[depth] &&
+    rates.includes(learning_rate) &&
+    scales.includes(weight_scale);
+  return known ? { activation, depth, learning_rate, weight_scale } : {};
+}
+
 function change(changes) {
   settings = { ...settings, ...changes };
+  touched = true;
+  outcome = "";
   drawSettings();
+  start();
 }
 
 const describe = ({ activation, depth, learning_rate, weight_scale }) =>
@@ -37,7 +58,9 @@ const describe = ({ activation, depth, learning_rate, weight_scale }) =>
 function drawReadout(shown = settings) {
   const row = results.accuracy[shown.activation][shown.depth][scales.indexOf(shown.weight_scale)];
   const average = percent(row[rates.indexOf(shown.learning_rate)]);
-  $("#readout").textContent = `${describe(shown)}: ${average} right on average.`;
+  const isLive = outcome && describe(shown) === describe(settings);
+  const live = isLive ? ` This run: ${outcome.toLowerCase()}.` : "";
+  $("#readout").textContent = `${describe(shown)}: ${average} right on average.${live}`;
 }
 
 function drawSettings() {
@@ -130,7 +153,91 @@ function buildControls() {
   cells.onpointerleave = () => drawReadout();
 }
 
+// ---------------------------------------------------------------- the live run
+
+async function start() {
+  if (!lab) return;
+  const run = lab.Run.callKwargs(settings);
+  current = run;
+  const isCurrent = () => run === current;
+  const snapshot = () => {
+    const proxy = run.snapshot();
+    const view = proxy.toJs();
+    proxy.destroy(); // free Python's copy now, not whenever JavaScript gets round to it
+    return view;
+  };
+
+  run.step();
+  let view = snapshot();
+  draw(view);
+  await new Promise(requestAnimationFrame);
+  // Browsers limit how often the address may change, so skip runs already dragged past.
+  if (isCurrent() && touched) {
+    history.replaceState(null, "", `#${Object.values(settings).join("-")}`);
+  }
+
+  while (isCurrent() && view.step < steps) {
+    await new Promise(requestAnimationFrame);
+    for (let i = view.step; i < Math.min(steps, view.step + STEPS_PER_FRAME); i++) run.step();
+    view = snapshot();
+    if (isCurrent() && (!calm.matches || view.step === steps)) draw(view);
+  }
+  run.destroy();
+}
+
+function draw(view) {
+  drawBelief(view);
+  if (!touched) return;
+  document.body.classList.toggle("broken", !["Training", "It works"].includes(view.title));
+  if ($("#detail").textContent !== view.detail) $("#detail").textContent = view.detail;
+  if (outcome === view.title) return;
+  outcome = view.title;
+  $("#title").textContent = view.title;
+  drawReadout();
+}
+
+let picture = []; // the belief on screen, pixel by pixel
+
+function drawBelief({ step, belief, accuracy }) {
+  // A thrashing network flips its answer at every step. Drawn as it is, that would strobe at
+  // 30 flashes a second, which can trigger seizures, so the picture eases between beliefs.
+  const ease = step > 1 && step < steps ? 0.05 : 1;
+  picture = belief.map((yes, i) => (ease === 1 ? yes : picture[i] + (yes - picture[i]) * ease));
+  const canvas = $("#belief canvas");
+  const pixels = new ImageData(canvas.width, canvas.height);
+  picture.forEach((yes, i) => pixels.data.set([...BRIGHT, 255 * yes], i * 4));
+  canvas.getContext("2d").putImageData(pixels, 0, 0);
+  $("#accuracy").textContent = `${percent(accuracy)} right on new points`;
+}
+
+function drawDots() {
+  const classes = lab.Y.toJs();
+  lab.X.toJs().forEach(([x, y], i) => {
+    const kind = classes[i][0] ? "yes" : "no";
+    add($("#belief svg"), "circle", { class: kind, cx: x, cy: -y, r: 0.028 });
+  });
+}
+
 // ---------------------------------------------------------------- start
 
 buildControls();
 drawSettings();
+onhashchange = () => change(settingsFromLink());
+
+try {
+  const { loadPyodide } = await import(`${PYODIDE}pyodide.mjs`);
+  const python = await loadPyodide();
+  await python.loadPackage("numpy");
+  for (const file of ["network.py", "lab.py"]) {
+    python.FS.writeFile(file, await (await fetch(file)).text());
+  }
+  lab = python.pyimport("lab");
+  const source = python.FS.readFile("network.py", { encoding: "utf8" });
+  $("#backward").textContent = source.match(/ {4}def backward.*?(?=\n\n)/s)[0].replace(/^ {4}/gm, "");
+  $("#loading").remove();
+  drawDots();
+  start();
+} catch (error) {
+  $("#loading").textContent = "Python could not start. Check your connection, then reload.";
+  throw error;
+}
