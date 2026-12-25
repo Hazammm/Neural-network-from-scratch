@@ -178,8 +178,11 @@ async function start() {
     history.replaceState(null, "", `#${Object.values(settings).join("-")}`);
   }
 
+  let drawn = 0;
   while (isCurrent() && view.step < steps) {
-    await new Promise(requestAnimationFrame);
+    const now = await new Promise(requestAnimationFrame);
+    if (now - drawn < 15) continue; // at most 60 a second: faster screens would rush the run and strobe
+    drawn = now;
     for (let i = view.step; i < Math.min(steps, view.step + STEPS_PER_FRAME); i++) run.step();
     view = snapshot();
     if (isCurrent() && (!calm.matches || view.step === steps)) draw(view);
