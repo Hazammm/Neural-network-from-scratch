@@ -1,3 +1,4 @@
+import numpy as np
 import pytest
 
 from lab import BREAKS, HEALTHY, STEPS, Run
@@ -57,3 +58,10 @@ def test_a_run_that_has_only_just_started_is_not_called_a_failure():
 def test_the_explanation_fills_in_every_number(change):
     run = finished(**HEALTHY | change)
     assert not any(gap in run.explain() for gap in ("{", "None", "nan", "inf"))
+
+
+def test_a_loss_that_overflows_reports_the_largest_number_it_reached():
+    run = Run(**HEALTHY)
+    run.step()
+    run.losses += [1e50, np.inf]
+    assert "a number with 51 digits" in run.explain()

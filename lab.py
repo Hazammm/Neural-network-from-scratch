@@ -123,9 +123,11 @@ class Run:
     def explain(self) -> str:
         flat = [i for i, layer in enumerate(self.stuck(), start=1) if layer.all()]
         first = typical(self.first_gradients[0])
+        losses = np.array(self.losses)
+        peak = losses[np.isfinite(losses)].max()
         return VERDICTS[self.verdict()].format(
             accuracy=self.accuracy() * 100,
-            digits=len(f"{np.nanmax(self.losses):.0f}"),
+            digits=len(f"{peak:.0f}"),
             faded=np.format_float_positional(first, precision=1, fractional=False),
             layer=flat[0] if flat else None,
             steps=STEPS,
