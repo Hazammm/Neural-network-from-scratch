@@ -190,6 +190,7 @@ async function start() {
 function draw(view) {
   drawBelief(view);
   drawSignal(view);
+  $("#loss .now").setAttribute("d", lossLine(view.losses));
   if (!touched) return;
   document.body.classList.toggle("broken", !["Training", "It works"].includes(view.title));
   if ($("#detail").textContent !== view.detail) $("#detail").textContent = view.detail;
@@ -275,9 +276,34 @@ function drawSignal({ gradients, stuck }) {
   });
 }
 
+// Loss is drawn on a log scale, from 0.001 up to 100 and beyond.
+const lossX = (step) => 36 + (step / steps) * 260;
+const lossY = (loss) => 10 + clamp((2 - Math.log10(loss)) / 5) * 316;
+const lossLine = (losses) =>
+  `M${Array.from(losses.filter(Number.isFinite), (loss, i) => `${lossX(i + 1)} ${lossY(loss)}`).join("L")}`;
+
+function buildLoss() {
+  const chart = $("#loss svg");
+  for (const loss of [100, 10, 1, 0.1, 0.01, 0.001]) {
+    add(chart, "path", { class: "grid", d: `M36 ${lossY(loss)}H296` });
+    add(chart, "text", { x: 30, y: lossY(loss) + 4, "text-anchor": "end" }, loss);
+  }
+  add(chart, "text", { x: 36, y: 350 }, "step 1");
+  add(chart, "text", { x: 296, y: 350, "text-anchor": "end" }, steps.toLocaleString("en"));
+  add(chart, "path", { class: "guess", d: `M36 ${lossY(Math.LN2)}H296` });
+  add(chart, "text", { x: 296, y: lossY(Math.LN2) + 16, "text-anchor": "end" }, "guessing, 0.69");
+  add(chart, "path", { class: "healthy", d: lossLine(results.healthy_losses) });
+  // Beside the healthy line on its way down, where no other line goes.
+  const step = results.healthy_losses.findIndex((loss) => loss < 0.05);
+  const beside = { x: lossX(step) - 12, y: lossY(0.05) + 4, "text-anchor": "end" };
+  add(chart, "text", beside, "healthy run");
+  add(chart, "path", { class: "now" });
+}
+
 // ---------------------------------------------------------------- start
 
 buildControls();
+buildLoss();
 drawSettings();
 buildLayers([...Array(settings.depth).fill(Array(results.width).fill(0)), [0]]);
 onhashchange = () => change(settingsFromLink());
