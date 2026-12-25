@@ -1,3 +1,5 @@
+from itertools import pairwise
+
 import numpy as np
 import pytest
 
@@ -65,3 +67,13 @@ def test_a_loss_that_overflows_reports_the_largest_number_it_reached():
     run.step()
     run.losses += [1e50, np.inf]
     assert "a number with 51 digits" in run.explain()
+
+
+def test_the_verdict_does_not_flicker_while_a_network_thrashes():
+    run = Run("tanh", depth=4, learning_rate=5, weight_scale=1)
+    verdicts = []
+    for _ in range(STEPS):
+        run.step()
+        verdicts.append(run.verdict())
+    changes = sum(a != b for a, b in pairwise(verdicts))
+    assert changes == 1, f"the headline changed {changes} times"

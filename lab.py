@@ -18,8 +18,8 @@ BREAKS = {
 }
 
 VERDICTS = {
-    "Training": "The gradient is reaching every layer. Watch the yellow region wrap "
-    "itself around the spiral.",
+    "Training": "It corrects itself after every look at the points. Watch the yellow "
+    "region wrap itself around the spiral.",
     "It works": "It gets {accuracy:g}% right on points it has never seen. The gradient "
     "reaches every layer, so they all learn together.",
     "Nothing moves": "With every weight at zero, all the neurons give the same answer "
@@ -103,7 +103,11 @@ class Run:
     def verdict(self) -> str:
         """Name what went wrong, if anything. The limits come from 5,292 trial runs."""
         first = [typical(layer) for layer in self.first_gradients]
-        layer_is_flat = any(layer.all() for layer in self.stuck())
+        finished = len(self.losses) >= STEPS
+        # A dead ReLU layer can never recover. A jammed layer can, so judge it at the end.
+        layer_is_flat = (finished or self.activation == "relu") and any(
+            layer.all() for layer in self.stuck()
+        )
 
         if not any(first):
             return "Nothing moves"
@@ -113,7 +117,7 @@ class Run:
             return f"The neurons {'died' if self.activation == 'relu' else 'jammed'}"
         if first[0] < 1e-5:
             return "The gradient vanished"
-        if len(self.losses) < STEPS:
+        if not finished:
             return "Training"
         if self.accuracy() >= 0.95:
             return "It works"
