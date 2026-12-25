@@ -27,20 +27,22 @@ VERDICTS = {
     "small random weights.",
     "The gradient exploded": "Oversized weights multiply the signal at every layer. The "
     "loss shot up to a number with {digits} digits, and the correction that followed "
-    "wrecked the network. Fix: smaller starting weights.",
+    "wrecked the network. Fix: smaller starting weights, and a lower learning rate if "
+    "that is not enough.",
     "The neurons died": "All {width} neurons in layer {layer} now output zero for every "
     "point. A ReLU has no slope there, so no gradient gets past the layer and it can "
     "never recover. Fix: a lower learning rate.",
     "The neurons jammed": "All {width} neurons in layer {layer} are pinned to the flat "
     "ends of their curve. With almost no slope there, almost no gradient gets past. "
-    "Fix: a lower learning rate, or smaller starting weights.",
+    "Fix: a lower learning rate.",
     "The gradient vanished": "By the time it reaches layer 1 it has faded to {faded}. "
     "Every layer shrinks it, and sigmoid neurons and tiny weights shrink it most. Fix: "
     "ReLU or tanh neurons, or bigger starting weights.",
     "The steps are too big": "The loss keeps jumping back up instead of settling. Each "
-    "step leaps over the answer and lands somewhere worse. Fix: a lower learning rate.",
+    "step leaps over the answer and lands somewhere worse. Fix: a lower learning rate, "
+    "or different starting weights.",
     "Too slow": "After {steps:,} steps it still gets only {accuracy:g}% right. Each step "
-    "is too small to get there in time. Fix: a higher learning rate, or more steps.",
+    "is too small to get there in time. Fix: a higher learning rate.",
 }
 
 np.seterr(over="ignore", invalid="ignore")  # networks blowing up is the point here
