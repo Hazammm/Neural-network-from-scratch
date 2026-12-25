@@ -61,6 +61,12 @@ def test_a_loss_that_overflows_reports_the_largest_number_it_reached():
     assert "a number with 51 digits" in run.explain()
 
 
+def test_an_explosion_with_a_small_loss_is_not_exaggerated():
+    run = train("relu", depth=8, weight_scale=2, learning_rate=0.5)
+    assert run.verdict() == "The gradient exploded"
+    assert "The loss reached 2.41," in run.explain()
+
+
 def test_the_verdict_does_not_flicker_while_a_network_thrashes():
     run = Run("tanh", depth=4, learning_rate=5, weight_scale=1)
     verdicts = []

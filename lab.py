@@ -26,7 +26,7 @@ VERDICTS = {
     "and the gradient is exactly 0. There is nothing to learn from. Fix: start from "
     "small random weights.",
     "The gradient exploded": "Oversized weights multiply the signal at every layer. The "
-    "loss shot up to a number with {digits} digits, and the correction that followed "
+    "loss reached {peak}, and the correction that followed "
     "wrecked the network. Fix: smaller starting weights, and a lower learning rate if "
     "that is not enough.",
     "The neurons died": "All {width} neurons in layer {layer} now output zero for every "
@@ -131,9 +131,10 @@ class Run:
         first = typical(self.first_gradients[0])
         losses = np.array(self.losses)
         peak = losses[np.isfinite(losses)].max()
+        digits = len(f"{peak:.0f}")
         return VERDICTS[self.verdict()].format(
             accuracy=self.accuracy() * 100,
-            digits=len(f"{peak:.0f}"),
+            peak=f"a number with {digits} digits" if digits > 3 else f"{peak:.3g}",
             faded=np.format_float_positional(first, precision=1, fractional=False),
             layer=flat[0] if flat else None,
             steps=STEPS,
