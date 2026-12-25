@@ -1,4 +1,4 @@
-# Break the Network
+# Neural Network From Scratch
 
 A neural network written from scratch in NumPy, training live in your browser. Change one setting and it stops learning. The page shows which layer lost the signal, and why.
 
@@ -97,4 +97,4 @@ python experiments.py
 
 ## Licence
 
-[MIT](LICENSE)
+This project is licensed under [MIT](LICENSE)
