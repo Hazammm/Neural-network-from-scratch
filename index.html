@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Break the Network</title>
+    <meta
+      name="description"
+      content="A neural network written from scratch in NumPy, training live in your browser. Change one thing and see why it stops learning."
+    />
+    <meta name="theme-color" content="#ffcd00" />
+    <link rel="icon" href="marker.svg" />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/@fontsource-variable/overpass@5.3.1/index.css"
+    />
+    <link rel="stylesheet" href="style.css" />
+    <!-- Browsers refuse to load modules from a file opened straight from disk. -->
+    <script
+      type="module"
+      src="app.js"
+      onerror="document.querySelector('#loading').textContent = 'This page has to come from a web server. In its folder, run: python -m http.server'"
+    ></script>
+  </head>
+  <body>
+    <header>
+      <h1><img src="marker.svg" alt="" width="28" height="28" /> Break the Network</h1>
+      <a href="https://github.com/Hazammm/break-the-network">Code on GitHub</a>
+    </header>
+
+    <main>
+      <section class="lab" aria-label="Live training run">
+        <div class="verdict">
+          <div role="status">
+            <p id="title">This network works. Break it.</p>
+            <p id="detail">
+              It is learning to tell the yellow spiral from the black one, live in your
+              browser. It is written from scratch in Python, with no machine learning library.
+            </p>
+          </div>
+          <div id="breaks" role="group" aria-labelledby="breaks-label">
+            <p id="breaks-label">Break it with:</p>
+            <button type="button" id="fix">Fix it</button>
+            <p id="setup"></p>
+          </div>
+        </div>
+
+        <figure class="panel" id="belief">
+          <figcaption>
+            <h2>What it believes</h2>
+            <span id="accuracy"></span>
+          </figcaption>
+          <div class="square">
+            <canvas width="40" height="40"></canvas>
+            <svg
+              viewBox="-1.2 -1.2 2.4 2.4"
+              role="img"
+              aria-label="Two spirals of dots, one yellow and one black. The background shows which colour the network would call each spot."
+            ></svg>
+            <p id="loading" role="status">Starting Python.<br />The first visit downloads about 9 MB.</p>
+          </div>
+        </figure>
+
+        <figure class="panel" id="signal">
+          <figcaption>
+            <h2>Gradient reaching each neuron</h2>
+            <span class="key">none <i></i> strong</span>
+          </figcaption>
+          <p>
+            The error is passed back from the output, on the right, to layer 1. Bright neurons
+            are told how to improve. Dark ones hear nothing. A crossed-out neuron is stuck on
+            the flat part of its curve, where almost no gradient gets through.
+          </p>
+          <div id="layers"></div>
+        </figure>
+
+        <figure class="panel" id="loss">
+          <figcaption>
+            <h2>Loss</h2>
+            <span>how wrong it is</span>
+          </figcaption>
+          <svg viewBox="0 0 300 356" role="img" aria-label="Loss at each training step, against a healthy run."></svg>
+        </figure>
+      </section>
+
+      <section class="survival" aria-labelledby="survival-title">
+        <div>
+          <h2 id="survival-title">Where does training survive?</h2>
+          <p>
+            Every square is one mix of learning rate and starting weights, trained five times.
+            Bright squares learned the spirals. Dark ones were left guessing.
+          </p>
+          <p>
+            The deeper the network, the smaller the safe zone. With 8 ReLU layers, one square in
+            224 is reliable: the one this page opens with.
+          </p>
+          <fieldset>
+            <legend>Squares that average at least 95% right. Pick a network:</legend>
+            <div id="networks"></div>
+          </fieldset>
+        </div>
+        <figure class="panel">
+          <figcaption id="readout"></figcaption>
+          <div id="map">
+            <span>Starting weights</span>
+            <div class="ticks up"></div>
+            <div class="axis up">
+              <input type="range" id="scale" min="0" aria-label="Starting weights" />
+            </div>
+            <div class="cells"><img src="marker.svg" alt="" /></div>
+            <div class="axis">
+              <input type="range" id="rate" min="0" aria-label="Learning rate" />
+            </div>
+            <div class="ticks"></div>
+            <span>Learning rate</span>
+          </div>
+        </figure>
+      </section>
+
+      <section class="maths" aria-labelledby="maths-title">
+        <div>
+          <h2 id="maths-title">This is all of backpropagation</h2>
+          <p>
+            Each pass through the loop hands the error back one layer. On the way it is
+            multiplied by two things: the layer's weights, and the slope of its neurons. When
+            those are too small the gradient fades, and when they are too big it explodes.
+          </p>
+          <p>
+            This is the code running above, read straight from
+            <a href="https://github.com/Hazammm/break-the-network/blob/main/network.py">network.py</a>.
+            From the same starting weights it matches PyTorch at every one of 100 training steps,
+            to 12 decimal places.
+          </p>
+        </div>
+        <pre class="panel" tabindex="0"><code id="backward"></code></pre>
+      </section>
+    </main>
+
+    <footer>Built by <a href="https://github.com/Hazammm">Hazam Liaqat</a></footer>
+  </body>
+</html>
