@@ -55,6 +55,11 @@ class Network:
             self.db[layer] = delta.sum(axis=0)
             delta = delta @ self.W[layer].T * self.slope(self.a[layer])
 
+    def step(self, learning_rate: float) -> None:
+        """Plain gradient descent. Adam or clipping would hide the failures on show."""
+        for weights, gradient in zip(self.W + self.b, self.dW + self.db):
+            weights -= learning_rate * gradient
+
 
 def loss(scores: np.ndarray, y: np.ndarray) -> float:
     """Cross-entropy straight from the scores, so a huge score never becomes log(0)."""
